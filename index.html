@@ -14,34 +14,28 @@
 </head>
 <body>
   <h1>Prova ArcRepo</h1>
-  <p>ArcRepo körs på din dator. Sidan är bara instruktionen. Du behöver Docker, bash, openssl och curl. På Windows körs kommandona i Git Bash.</p>
-  <pre><code>git clone https://github.com/Queue-Online/arc-repo.git
-cd arc-repo
-bash deploy/compose/hello-world.sh up
-bash deploy/compose/hello-world.sh trust
-bash deploy/compose/hello-world.sh check</code></pre>
-  <p>Öppna <code>https://localhost:8443</code> och logga in som <code>admin</code>. Lösenordet ligger i <code>deploy/compose/secrets/admin_password</code>.</p>
-  <p><code>check</code> är klart när en lokalt byggd image har publicerats och hämtats som <code>localhost:8443/demo/hello/app:1</code>.</p>
+  <p>Du behöver Docker, bash och openssl. På Windows körs kommandona i Git Bash. Källkoden ingår inte. Compose-filerna ligger i <a href="https://github.com/arcrepo-org/arcrepo-org.github.io/tree/main/compose">katalogen compose</a>. Kör kommandona där.</p>
+  <pre><code>./make-secrets.sh ./secrets localhost
+docker compose up -d
+docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
+  <p>Öppna <code>https://localhost:8443</code>. Lös in token inom 30 minuter och välj lösenord för <code>admin</code>. Images hämtas från <code>ghcr.io/arcrepo-org</code>.</p>
 
   <h2>Utan publikt certifikat</h2>
-  <p><code>up</code> skapar en egen CA för <code>localhost</code>. <code>trust</code> lägger <code>secrets/ca.crt</code> där Docker läser den och säger till om Docker måste startas om. Importera samma fil som betrodd rot i webbläsaren. Varningen i webbläsaren gör inte <code>docker pull</code> möjligt.</p>
+  <p><code>make-secrets.sh</code> skapar en egen CA för <code>localhost</code> i <code>secrets/ca.crt</code>. Importera den som betrodd rot i webbläsaren. Docker läser en egen kopia, och webbläsarens varning gör inte <code>docker pull</code> möjligt. Starta om Docker efter att filen lagts på plats.</p>
   <ul>
     <li>Linux: <code>/etc/docker/certs.d/localhost:8443/ca.crt</code></li>
     <li>Docker Desktop på Windows: <code>C:\ProgramData\docker\certs.d\localhost:8443\ca.crt</code></li>
     <li>Docker Desktop på macOS: <code>~/.docker/certs.d/localhost:8443/ca.crt</code></li>
   </ul>
-  <p>Saknas rättighet skriver <code>trust</code> det enda kopieringskommandot och avslutas med kod 2.</p>
 
   <h2>Med riktigt certifikat</h2>
-  <p>Ett publikt eller internt certifikat gäller ett DNS-namn, inte <code>localhost</code>. Det här steget körs inte av skriptet.</p>
+  <p>Ett publikt eller internt certifikat gäller ett DNS-namn, inte <code>localhost</code>.</p>
   <ol>
-    <li>Kör <code>make-secrets.sh ./secrets ditt.dns.namn</code> i <code>deploy/compose</code>. Skriptet skapar lösenord och ett eget servercertifikat, och vägrar köra om ifall hemligheterna redan finns.</li>
-    <li>Byt ut <code>tls.crt</code> och <code>tls.key</code>. <code>tls.crt</code> innehåller servercertifikatet och sedan de mellanliggande certifikaten. Nyckeln är olåst. Namnet i certifikatet ska vara det namn klienterna anropar.</li>
-    <li>Sätt <code>ARCREPO_HOSTNAME</code> till samma namn och kör <code>docker compose restart lb</code>.</li>
+    <li>Kör <code>./make-secrets.sh ./secrets ditt.dns.namn</code>. Skriptet skapar lösenord och ett eget servercertifikat, och vägrar köra om ifall hemligheterna redan finns.</li>
+    <li>Byt ut <code>secrets/tls.crt</code> och <code>secrets/tls.key</code>. <code>tls.crt</code> innehåller servercertifikatet och sedan de mellanliggande certifikaten. Nyckeln är olåst. Namnet i certifikatet ska vara det namn klienterna anropar.</li>
+    <li>Sätt <code>ARCREPO_HOSTNAME</code> i <code>.env</code> till samma namn och kör <code>docker compose up -d</code>.</li>
     <li>Litar datorn redan på utfärdaren behövs ingen extra fil. Annars installeras organisationens rot på samma sätt som <code>ca.crt</code>, inte filen som skriptet skapade.</li>
   </ol>
   <p><code>dataprotection.pfx</code> skyddar nyckelringen. Det är inte TLS-certifikatet och ska inte lämnas ut.</p>
-  <p>Images för själva ArcRepo hämtas från <code>ghcr.io/arcrepo-org</code>. De använder registrets certifikat. Avsnittet ovan gäller bara trafik till din egen instans.</p>
-  <p>Drift och Podman, npm, Maven och pip står i <a href="https://github.com/Queue-Online/arc-repo/blob/main/deploy/compose/README.md">Compose-dokumentationen</a>.</p>
 </body>
 </html>

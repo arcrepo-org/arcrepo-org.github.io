@@ -1,0 +1,287 @@
+# ArcRepo med Docker Compose eller Podman (podman compose) – M5.2, ADR-0026.
+#
+#   deploy/compose/make-secrets.sh ./secrets arcrepo.example.com
+#   ARCREPO_HOSTNAME=arcrepo.example.com docker compose up -d
+#   docker compose run --rm admin bootstrap-token
+#
+# Samma fil för Docker och Podman. Hemligheter ligger bara i filer (compose-secrets), aldrig i miljövariabler.
+# Migratorn körs som engångstjänst; Api och workers startar först när den har avslutats utan fel. Tre Api-instanser bakom
+# nginx med TLS, en worker per roll.
+#
+# Nätverk:
+#   edge      bara lastbalanseraren. Den enda vägen in (port ARCREPO_HTTPS_PORT).
+#   frontend  internt (ingen väg ut): lastbalanseraren och Api.
+#   backend   internt (ingen väg ut): Api, workers, migrator, admin, PostgreSQL och S3.
+#   egress    utgående trafik för Api (upstreams för Remote) och workers med rollerna remote-fill och catalog.
+#
+# Air gap (M5.6, ADR-0012): ARCREPO_EGRESS_INTERNAL=true tar bort den sista vägen ut och ARCREPO_EGRESS_MODE=Disabled
+# stänger egressen i applikationen (inga synkjobb, Remote svarar air_gap). Katalogen förs in som signerade paket.
+#
+# Images pinnas med digest. För installation från tar-filer (air gap) laddas de med docker/podman load och refereras med
+# samma variabler.
+
+name: arcrepo
+
+x-arcrepo-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=512m
+  restart: unless-stopped
+
+x-arcrepo-env: &arcrepo-env
+  ArcRepo__Storage__S3__ServiceUrl: ${ARCREPO_S3_URL:-http://s3:8333}
+  ArcRepo__Storage__S3__Bucket: ${ARCREPO_S3_BUCKET:-arcrepo}
+  ArcRepo__Storage__S3__AccessKey: ${ARCREPO_S3_ACCESS_KEY:-arcrepo}
+  ArcRepo__DataProtection__CertificatePath: /run/arcrepo/dataprotection.pfx
+  AllowedHosts: ${ARCREPO_HOSTNAME:?Ange ARCREPO_HOSTNAME (ett eller flera namn, semikolonseparerade)}
+  ArcRepo__Egress__Mode: ${ARCREPO_EGRESS_MODE:-Enabled}
+
+x-arcrepo-secrets: &arcrepo-secrets
+  - source: app_connection
+    target: ConnectionStrings__App
+  - source: s3_secret_key
+    target: ArcRepo__Storage__S3__SecretKey
+  - source: dataprotection_password
+    target: ArcRepo__DataProtection__CertificatePassword
+  - source: dataprotection_pfx
+    target: /run/arcrepo/dataprotection.pfx
+
+x-worker: &worker
+  <<: *hardened
+  # Workern släpper ett pågående jobb inom sin ShutdownTimeout (90 s) i stället för att låta leasen gå ut.
+  stop_grace_period: 100s
+  image: ${ARCREPO_WORKER_IMAGE:-arcrepo-worker:${ARCREPO_TAG:-dev}}
+  secrets: *arcrepo-secrets
+  depends_on:
+    migrator:
+      condition: service_completed_successfully
+    s3-init:
+      condition: service_completed_successfully
+  deploy:
+    resources:
+      limits:
+        cpus: "${ARCREPO_WORKER_CPUS:-2}"
+        memory: ${ARCREPO_WORKER_MEMORY:-2g}
+
+services:
+  postgres:
+    image: ${ARCREPO_POSTGRES_IMAGE:-postgres:19.0@sha256:bb6e70add742cd868fb62cb3b2f67d1dd2bdd2b65a521e778420748753687c60}
+    environment:
+      POSTGRES_DB: arcrepo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password, arcrepo_migrator_password, arcrepo_app_password]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/000_roles.sql:/docker-entrypoint-initdb.d/000_roles.sql:ro
+      - ./postgres/10-arcrepo-passwords.sh:/docker-entrypoint-initdb.d/10-arcrepo-passwords.sh:ro
+    networks: [backend]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      # Över TCP: under initieringen kör imagen en tillfällig server bara på unix-socketen, och en kontroll via socketen
+      # rapporterade då healthy innan servern tog emot anslutningar från migratorn (M6.1).
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "arcrepo"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    restart: unless-stopped
+
+  s3:
+    image: ${ARCREPO_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15}
+    command: ["server", "-dir=/data", "-volume.max=200", "-master.volumeSizeLimitMB=1024", "-s3", "-s3.port=8333",
+              "-s3.config=/run/secrets/s3_config.json"]
+    secrets:
+      - source: s3_config
+        target: s3_config.json
+    volumes:
+      - s3data:/data
+    networks: [backend]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9333/cluster/status"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    restart: unless-stopped
+
+  # Skapar bucketen en gång (idempotent). Vid extern S3 skapas bucketen av operatören och tjänsten tas bort.
+  s3-init:
+    image: ${ARCREPO_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15}
+    entrypoint: ["/bin/sh", "-c"]
+    # Bucketlistan visar storleken efter namnet (tabbseparerat) när bucketen har innehåll, så bara första fältet jämförs
+    # (M6.5: en omstart med data gav "bucket already exists").
+    command:
+      - >-
+        echo 's3.bucket.list' | weed shell -master=s3:9333 | awk '{print $$1}' | grep -qx "$${BUCKET}" ||
+        echo "s3.bucket.create -name $${BUCKET}" | weed shell -master=s3:9333
+    environment:
+      BUCKET: ${ARCREPO_S3_BUCKET:-arcrepo}
+    depends_on:
+      s3:
+        condition: service_healthy
+    networks: [backend]
+    security_opt: [no-new-privileges:true]
+    restart: "no"
+
+  migrator:
+    <<: *hardened
+    image: ${ARCREPO_MIGRATOR_IMAGE:-arcrepo-migrator:${ARCREPO_TAG:-dev}}
+    secrets:
+      - source: migrator_connection
+        target: ARCREPO_MIGRATOR_CONNECTION
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+    restart: "no"
+
+  api:
+    <<: *hardened
+    stop_grace_period: 40s
+    image: ${ARCREPO_API_IMAGE:-arcrepo-api:${ARCREPO_TAG:-dev}}
+    environment:
+      <<: *arcrepo-env
+      ArcRepo__Network__TrustedProxies__0: ${ARCREPO_LB_ADDRESS:-172.31.240.10}
+    secrets: *arcrepo-secrets
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      s3-init:
+        condition: service_completed_successfully
+    networks: [frontend, backend, egress]
+    deploy:
+      replicas: ${ARCREPO_API_REPLICAS:-3}
+      resources:
+        limits:
+          cpus: "${ARCREPO_API_CPUS:-2}"
+          memory: ${ARCREPO_API_MEMORY:-1g}
+
+  lb:
+    <<: *hardened
+    image: ${ARCREPO_NGINX_IMAGE:-nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03}
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+      - /var/cache/nginx:rw,nosuid,nodev,size=64m
+      # Hit skriver imagen den ifyllda mallen (envsubst); ersätter också imagens default.conf.
+      - /etc/nginx/conf.d:rw,nosuid,nodev,size=1m,mode=1777
+    environment:
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+      # Bara resolvervariabeln fylls i; nginx egna $-variabler lämnas orörda.
+      NGINX_ENVSUBST_FILTER: "^NGINX_LOCAL_RESOLVERS$"
+    volumes:
+      - ./nginx/arcrepo.conf.template:/etc/nginx/templates/arcrepo.conf.template:ro
+    secrets:
+      - source: tls_crt
+        target: tls.crt
+      - source: tls_key
+        target: tls.key
+    ports:
+      - "${ARCREPO_HTTPS_BIND:-0.0.0.0}:${ARCREPO_HTTPS_PORT:-8443}:8443"
+    depends_on:
+      api:
+        condition: service_started
+    networks:
+      edge: {}
+      frontend:
+        ipv4_address: ${ARCREPO_LB_ADDRESS:-172.31.240.10}
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 256m
+
+  worker-general:
+    <<: *worker
+    environment:
+      <<: *arcrepo-env
+      ArcRepo__Worker__Roles: general
+      # Omräkningen i batch (findings.assess) är bunden av rundturer mot databasen, inte av CPU (M6.5, K16).
+      ArcRepo__Jobs__Concurrency: "6"
+    networks: [backend]
+
+  worker-scanner:
+    <<: *worker
+    environment:
+      <<: *arcrepo-env
+      ArcRepo__Worker__Roles: scanner
+    networks: [backend]
+
+  worker-remote-fill:
+    <<: *worker
+    environment:
+      <<: *arcrepo-env
+      ArcRepo__Worker__Roles: remote-fill
+    networks: [backend, egress]
+
+  worker-catalog:
+    <<: *worker
+    environment:
+      <<: *arcrepo-env
+      ArcRepo__Worker__Roles: catalog
+    networks: [backend, egress]
+
+  # Verktyg: docker compose run --rm admin <kommando>
+  admin:
+    <<: *hardened
+    image: ${ARCREPO_ADMIN_IMAGE:-arcrepo-admin:${ARCREPO_TAG:-dev}}
+    # S3 behövs för katalogpaketen (catalog export och import, rådata) och restore verify; nyckelringen för backup och
+    # restore (M5.7).
+    environment:
+      ArcRepo__Storage__S3__ServiceUrl: ${ARCREPO_S3_URL:-http://s3:8333}
+      ArcRepo__Storage__S3__Bucket: ${ARCREPO_S3_BUCKET:-arcrepo}
+      ArcRepo__Storage__S3__AccessKey: ${ARCREPO_S3_ACCESS_KEY:-arcrepo}
+      ArcRepo__DataProtection__CertificatePath: /run/arcrepo/dataprotection.pfx
+    secrets:
+      - source: app_connection
+        target: ARCREPO_APP_CONNECTION
+      - source: s3_secret_key
+        target: ArcRepo__Storage__S3__SecretKey
+      - source: dataprotection_password
+        target: ArcRepo__DataProtection__CertificatePassword
+      - source: dataprotection_pfx
+        target: /run/arcrepo/dataprotection.pfx
+    networks: [backend]
+    profiles: [tools]
+    restart: "no"
+
+networks:
+  edge: {}
+  frontend:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${ARCREPO_FRONTEND_SUBNET:-172.31.240.0/24}
+  backend:
+    internal: true
+  egress:
+    internal: ${ARCREPO_EGRESS_INTERNAL:-false}
+
+volumes:
+  pgdata:
+  s3data:
+
+secrets:
+  postgres_password:
+    file: ${ARCREPO_SECRETS:-./secrets}/postgres_password
+  arcrepo_migrator_password:
+    file: ${ARCREPO_SECRETS:-./secrets}/arcrepo_migrator_password
+  arcrepo_app_password:
+    file: ${ARCREPO_SECRETS:-./secrets}/arcrepo_app_password
+  migrator_connection:
+    file: ${ARCREPO_SECRETS:-./secrets}/migrator_connection
+  app_connection:
+    file: ${ARCREPO_SECRETS:-./secrets}/app_connection
+  s3_secret_key:
+    file: ${ARCREPO_SECRETS:-./secrets}/s3_secret_key
+  s3_config:
+    file: ${ARCREPO_SECRETS:-./secrets}/s3_config.json
+  dataprotection_password:
+    file: ${ARCREPO_SECRETS:-./secrets}/dataprotection_password
+  dataprotection_pfx:
+    file: ${ARCREPO_SECRETS:-./secrets}/dataprotection.pfx
+  tls_crt:
+    file: ${ARCREPO_SECRETS:-./secrets}/tls.crt
+  tls_key:
+    file: ${ARCREPO_SECRETS:-./secrets}/tls.key

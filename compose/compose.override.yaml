@@ -1,0 +1,6 @@
+# Bara för deploy/compose/hello-world.sh. docker compose läser inte den här filen av sig själv.
+# Produktionsinstallationen kräver MFA för instansadministratörer (ADR-0003).
+services:
+  api:
+    environment:
+      ArcRepo__Identity__RequireMfaForInstanceAdmins: "false"
