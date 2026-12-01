@@ -6,7 +6,7 @@
   <title>Prova ArcRepo</title>
   <style>
     :root { color-scheme: light dark; }
-    body { font-family: "Segoe UI", sans-serif; line-height: 1.5; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+    body { font-family: "Segoe UI", sans-serif; line-height: 1.5; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
     code, pre { font-family: Consolas, monospace; }
     pre { padding: 0.75rem 1rem; overflow: auto; background: #1113; }
     h1 { font-size: 1.6rem; }
@@ -21,12 +21,34 @@ docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
   <p>Öppna <code>https://localhost:8443</code>. Lös in token inom 30 minuter och välj lösenord för <code>admin</code>. Images hämtas från <code>ghcr.io/arcrepo-org</code>.</p>
 
   <h2>Utan publikt certifikat</h2>
-  <p><code>make-secrets.sh</code> skapar en egen CA för <code>localhost</code> i <code>secrets/ca.crt</code>. Importera den som betrodd rot i webbläsaren. Docker läser en egen kopia, och webbläsarens varning gör inte <code>docker pull</code> möjligt. Starta om Docker efter att filen lagts på plats.</p>
-  <ul>
-    <li>Linux: <code>/etc/docker/certs.d/localhost:8443/ca.crt</code></li>
-    <li>Docker Desktop på Windows: <code>C:\ProgramData\docker\certs.d\localhost:8443\ca.crt</code></li>
-    <li>Docker Desktop på macOS: <code>~/.docker/certs.d/localhost:8443/ca.crt</code></li>
-  </ul>
+  <p><code>make-secrets.sh</code> skapar en egen CA i <code>secrets/ca.crt</code>. Webbläsaren och Docker har varsitt förtroende. Gör stegen för ditt system och starta sedan om Docker helt, inte bara containrarna. Edge och Chrome följer systemets arkiv. Firefox har ett eget: Inställningar, Sekretess och säkerhet, Certifikat, Visa certifikat, Auktoriteter, Importera <code>secrets/ca.crt</code> och lita på den för webbplatser.</p>
+  <p>Kontrollera med <code>curl https://localhost:8443/health/live</code>. Svaret ska komma utan certifikatfel. <code>docker login localhost:8443</code> ska inte nämna <code>x509</code> eller <code>certificate</code>.</p>
+
+  <h3>Windows, Docker Desktop</h3>
+  <p>Windows tillåter inte kolon i mappnamn, så <code>certs.d\localhost:8443</code> går inte att skapa. Docker Desktop läser i stället den aktuella användarens certifikatarkiv, samma arkiv som Edge och Chrome.</p>
+  <ol>
+    <li>Öppna PowerShell i compose-katalogen. Den ska inte köras som administratör.</li>
+    <li>Lägg in CA:n: <code>certutil -user -addstore Root .\secrets\ca.crt</code></li>
+    <li>Högerklicka Docker-ikonen och välj Quit. Starta Docker Desktop igen.</li>
+    <li>Stäng webbläsaren och öppna <code>https://localhost:8443</code> på nytt.</li>
+  </ol>
+
+  <h3>macOS, Docker Desktop</h3>
+  <p>Docker Desktop läser systemets nyckelring. Safari och Chrome gör detsamma.</p>
+  <ol>
+    <li>I compose-katalogen: <code>sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain secrets/ca.crt</code></li>
+    <li>Avsluta Docker Desktop och starta det igen.</li>
+    <li>Stäng webbläsaren och öppna <code>https://localhost:8443</code> på nytt.</li>
+  </ol>
+
+  <h3>Linux</h3>
+  <p>Docker Engine läser en egen katalog. Webbläsaren läser systemets CA-paket. Båda behövs.</p>
+  <pre><code>sudo mkdir -p /etc/docker/certs.d/localhost:8443
+sudo cp secrets/ca.crt /etc/docker/certs.d/localhost:8443/ca.crt
+sudo systemctl restart docker
+sudo cp secrets/ca.crt /usr/local/share/ca-certificates/arcrepo-localhost.crt
+sudo update-ca-certificates</code></pre>
+  <p>Rootless Docker använder inte <code>/etc/docker</code>. Lägg filen i <code>~/.config/docker/certs.d/localhost:8443/ca.crt</code> och starta om användarens Docker.</p>
 
   <h2>Med riktigt certifikat</h2>
   <p>Ett publikt eller internt certifikat gäller ett DNS-namn, inte <code>localhost</code>.</p>
