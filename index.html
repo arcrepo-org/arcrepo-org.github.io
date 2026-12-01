@@ -14,8 +14,10 @@
 </head>
 <body>
   <h1>Prova ArcRepo</h1>
-  <p>Du behöver Docker, bash och openssl. På Windows körs kommandona i Git Bash. Källkoden ingår inte. Compose-filerna ligger i <a href="https://github.com/arcrepo-org/arcrepo-org.github.io/tree/main/compose">katalogen compose</a>. Kör kommandona där.</p>
-  <pre><code>./make-secrets.sh ./secrets localhost
+  <p>Du behöver Docker, Git, bash och openssl. På Windows körs kommandona i Git Bash. Repot innehåller bara Compose-filerna, inte källkoden.</p>
+  <pre><code>git clone https://github.com/arcrepo-org/arcrepo-org.github.io.git
+cd arcrepo-org.github.io/compose
+./make-secrets.sh ./secrets localhost
 docker compose up -d
 docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
   <p>Öppna <code>https://localhost:8443</code>. Lös in token inom 30 minuter och välj lösenord för <code>admin</code>. Images hämtas från <code>ghcr.io/arcrepo-org</code>.</p>
