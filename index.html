@@ -138,13 +138,20 @@
 
   <h2>Prova på din dator</h2>
   <div class="panel">
-    <p>Du behöver Docker, Git, bash och openssl. På Windows körs kommandona i Git Bash. Repot innehåller bara Compose-filerna.</p>
+    <p>Du behöver Docker, Git, bash och openssl. <code>bash make-secrets.sh</code> fungerar i Git Bash och i PowerShell när Git finns i PATH. <code>./make-secrets.sh</code> i PowerShell skapar inga filer. Docker lägger då mappar på filnamnen, och Postgres startar utan lösenord.</p>
     <pre><code>git clone https://github.com/arcrepo-org/arcrepo-org.github.io.git
 cd arcrepo-org.github.io/compose
-./make-secrets.sh ./secrets localhost
+bash make-secrets.sh ./secrets localhost
 docker compose up -d
 docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
-    <p>Öppna <a href="https://localhost:8443">https://localhost:8443</a>. Lös in token inom 30 minuter och välj lösenord för <code>admin</code>. Själva ArcRepo-images hämtas från <code>ghcr.io/arcrepo-org</code>.</p>
+    <p>Det finns inget färdigt lösenord. Kommandot skriver en enda rad i terminalen. Det är en engångstoken, giltig i 30 minuter. Den är inte lösenordet.</p>
+    <ol>
+      <li>Öppna <a href="https://localhost:8443/bootstrap">https://localhost:8443/bootstrap</a>.</li>
+      <li>Klistra in tokenen.</li>
+      <li>Välj användarnamn och ett lösenord på minst 12 tecken. Det lösenordet är det du loggar in med.</li>
+      <li>Gå till <a href="https://localhost:8443/login">https://localhost:8443/login</a> och slå på tvåstegsinloggning. Den krävs för att skapa organisationer.</li>
+    </ol>
+    <p>Images hämtas från <code>ghcr.io/arcrepo-org</code>.</p>
 
     <h2>Utan publikt certifikat</h2>
     <p><code>make-secrets.sh</code> skapar en egen CA i <code>secrets/ca.crt</code>. Webbläsaren och Docker har varsitt förtroende. Starta om Docker helt efteråt, inte bara containrarna. Edge och Chrome följer systemets arkiv. Firefox importerar filen under Inställningar, Sekretess och säkerhet, Certifikat, Auktoriteter, och litar på den för webbplatser.</p>
@@ -177,7 +184,7 @@ sudo update-ca-certificates</code></pre>
     <h2>Med riktigt certifikat</h2>
     <p>Ett publikt eller internt certifikat gäller ett DNS-namn, inte <code>localhost</code>.</p>
     <ol>
-      <li>Kör <code>./make-secrets.sh ./secrets ditt.dns.namn</code>. Skriptet vägrar köra om ifall hemligheterna redan finns.</li>
+      <li>Kör <code>bash make-secrets.sh ./secrets ditt.dns.namn</code>. Skriptet vägrar köra om ifall hemligheterna redan finns.</li>
       <li>Byt ut <code>secrets/tls.crt</code> och <code>secrets/tls.key</code>. Filen med certifikatet innehåller servercertifikatet och sedan de mellanliggande. Nyckeln är olåst. Namnet ska vara det klienterna anropar.</li>
       <li>Sätt <code>ARCREPO_HOSTNAME</code> i <code>.env</code> till samma namn och kör <code>docker compose up -d</code>.</li>
       <li>Litar datorn redan på utfärdaren behövs ingen extra fil. Annars installeras organisationens rot på samma sätt som <code>ca.crt</code>.</li>
