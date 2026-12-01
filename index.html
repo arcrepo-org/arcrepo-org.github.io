@@ -144,7 +144,8 @@ cd arcrepo-org.github.io/compose
 bash make-secrets.sh ./secrets localhost
 docker compose up -d
 docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
-    <p>Det finns inget färdigt lösenord. Kommandot skriver en enda rad i terminalen. Det är en engångstoken, giltig i 30 minuter. Den är inte lösenordet.</p>
+    <p>Kör inte <code>arcrepo-admin</code> i PowerShell. Programmet finns inte på datorn. Sista raden ovan startar det i en container och skriver tokenen.</p>
+    <p>Det finns inget färdigt lösenord. Raden som kommandot skriver är en engångstoken, giltig i 30 minuter. Den är inte lösenordet.</p>
     <ol>
       <li>Öppna <a href="https://localhost:8443/bootstrap">https://localhost:8443/bootstrap</a>.</li>
       <li>Klistra in tokenen.</li>
