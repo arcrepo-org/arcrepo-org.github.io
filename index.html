@@ -3,63 +3,187 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Prova ArcRepo</title>
+  <title>ArcRepo</title>
   <style>
-    :root { color-scheme: light dark; }
-    body { font-family: "Segoe UI", sans-serif; line-height: 1.5; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
-    code, pre { font-family: Consolas, monospace; }
-    pre { padding: 0.75rem 1rem; overflow: auto; background: #1113; }
-    h1 { font-size: 1.6rem; }
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #526075;
+      --line: #e2e8f2;
+      --paper: #f5f7fb;
+      --card: #ffffff;
+      --blue: #2457d6;
+      --blue-soft: #e8efff;
+      --code: #f3f6fb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, "Segoe UI", sans-serif;
+      line-height: 1.55;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 420px at 100% -10%, #dce6ff 0%, transparent 55%),
+        var(--paper);
+    }
+    main { max-width: 52rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+    header.hero { margin-bottom: 2rem; }
+    .mark {
+      display: inline-block;
+      margin: 0 0 0.75rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-size: 0.8rem;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+    h1 { margin: 0 0 0.6rem; font-size: clamp(2rem, 4vw, 2.7rem); line-height: 1.15; letter-spacing: -0.03em; }
+    h2 { margin: 2.2rem 0 0.6rem; font-size: 1.35rem; letter-spacing: -0.02em; }
+    h3 { margin: 0 0 0.35rem; font-size: 1.05rem; }
+    p { margin: 0.4rem 0 0.8rem; }
+    .lead { max-width: 40rem; color: var(--muted); font-size: 1.08rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; margin-top: 1.2rem; }
+    .card, .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgb(23 32 51 / 4%);
+    }
+    .card { padding: 1.1rem 1.15rem 1.15rem; }
+    .card p:last-child { margin-bottom: 0; color: var(--muted); }
+    .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    th, td { padding: 0.75rem 0.9rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-size: 0.78rem; font-weight: 650; letter-spacing: 0.03em; text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+    td:first-child { font-weight: 650; white-space: nowrap; }
+    .panel { padding: 1.15rem 1.2rem 1.25rem; margin-top: 0.6rem; }
+    pre {
+      margin: 0.8rem 0;
+      padding: 0.95rem 1rem;
+      overflow: auto;
+      border-radius: 12px;
+      background: var(--code);
+      border: 1px solid var(--line);
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+    code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.92em; }
+    a { color: var(--blue); }
+    details { margin-top: 0.7rem; }
+    summary { cursor: pointer; font-weight: 650; }
+    ol { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
+    li { margin: 0.25rem 0; }
+    .note { color: var(--muted); font-size: 0.95rem; }
+    @media (max-width: 700px) {
+      .grid { grid-template-columns: 1fr; }
+      td:first-child { white-space: normal; }
+    }
   </style>
 </head>
 <body>
-  <h1>Prova ArcRepo</h1>
-  <p>Du behöver Docker, Git, bash och openssl. På Windows körs kommandona i Git Bash. Repot innehåller bara Compose-filerna, inte källkoden.</p>
-  <pre><code>git clone https://github.com/arcrepo-org/arcrepo-org.github.io.git
+<main>
+  <header class="hero">
+    <p class="mark">Självhostad</p>
+    <h1>Registret som bestämmer vad som får hämtas.</h1>
+    <p class="lead">ArcRepo lagrar era artefakter. Arc Scan bedömer dem och släpper bara igenom det som policyn tillåter. Skanningen sitter i registret.</p>
+  </header>
+
+  <section class="grid">
+    <article class="card">
+      <h3>ArcRepo</h3>
+      <p>Ett artifact repository på er egen maskin. Docker-images och Helm-charts, NuGet, npm, Maven, Python och vanliga filer. Ett repository är lokalt, en cache mot en källa, eller en adress framför flera.</p>
+    </article>
+    <article class="card">
+      <h3>Arc Scan</h3>
+      <p>Beslutet för de lagrade bitarna. Policyn sitter på repositoryt. Sårbarheter, obedömt innehåll och saknad signatur kan stoppa hämtningen. Ett undantag har motivering och ett slutdatum. En incident kan spärra en digest i hela organisationen.</p>
+    </article>
+  </section>
+
+  <h2>Mot Artifactory och Nexus</h2>
+  <p>JFrog Artifactory och Sonatype Nexus Repository löser samma grunduppgift: lagra, proxya och gruppera paket. Deras skanning är egna produkter, JFrog Xray respektive Sonatype Firewall och Lifecycle, med egen licens och egen koppling till registret.</p>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr><th></th><th>ArcRepo</th><th>Artifactory och Nexus</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Lagret</td>
+          <td>Lokalt, remote och virtual i samma produkt.</td>
+          <td>Hosted, proxy och group eller virtual. Det är deras kärna, och den är mogen.</td>
+        </tr>
+        <tr>
+          <td>Skanning</td>
+          <td>Arc Scan ingår. Analysen körs när innehållet är lagrat.</td>
+          <td>Xray, Firewall och Lifecycle köps och kopplas till vid sidan av registret.</td>
+        </tr>
+        <tr>
+          <td>Hämtningen</td>
+          <td>Klienten får bitarna bara när beslutet tillåter det. Ett spärrat paket lämnar inte registret.</td>
+          <td>En spärr gäller när skanningsprodukten är kopplad och dess policy är aktiverad mot repositoryt.</td>
+        </tr>
+        <tr>
+          <td>Licens</td>
+          <td>ArcRepo Core är Apache 2.0. Provkörningen är tidig och inte en produktionsinstallation.</td>
+          <td>Artifactory är kommersiellt. Nexus finns som öppen utgåva. Pro, Xray och Firewall är kommersiella.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Artifactory och Nexus har fler format, längre driftshistorik och supportavtal. ArcRepo är byggt så att registret och beslutet är samma sak.</p>
+
+  <h2>Prova på din dator</h2>
+  <div class="panel">
+    <p>Du behöver Docker, Git, bash och openssl. På Windows körs kommandona i Git Bash. Repot innehåller bara Compose-filerna.</p>
+    <pre><code>git clone https://github.com/arcrepo-org/arcrepo-org.github.io.git
 cd arcrepo-org.github.io/compose
 ./make-secrets.sh ./secrets localhost
 docker compose up -d
 docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
-  <p>Öppna <code>https://localhost:8443</code>. Lös in token inom 30 minuter och välj lösenord för <code>admin</code>. Images hämtas från <code>ghcr.io/arcrepo-org</code>.</p>
+    <p>Öppna <a href="https://localhost:8443">https://localhost:8443</a>. Lös in token inom 30 minuter och välj lösenord för <code>admin</code>. Själva ArcRepo-images hämtas från <code>ghcr.io/arcrepo-org</code>.</p>
 
-  <h2>Utan publikt certifikat</h2>
-  <p><code>make-secrets.sh</code> skapar en egen CA i <code>secrets/ca.crt</code>. Webbläsaren och Docker har varsitt förtroende. Gör stegen för ditt system och starta sedan om Docker helt, inte bara containrarna. Edge och Chrome följer systemets arkiv. Firefox har ett eget: Inställningar, Sekretess och säkerhet, Certifikat, Visa certifikat, Auktoriteter, Importera <code>secrets/ca.crt</code> och lita på den för webbplatser.</p>
-  <p>Kontrollera med <code>curl https://localhost:8443/health/live</code>. Svaret ska komma utan certifikatfel. <code>docker login localhost:8443</code> ska inte nämna <code>x509</code> eller <code>certificate</code>.</p>
+    <h2>Utan publikt certifikat</h2>
+    <p><code>make-secrets.sh</code> skapar en egen CA i <code>secrets/ca.crt</code>. Webbläsaren och Docker har varsitt förtroende. Starta om Docker helt efteråt, inte bara containrarna. Edge och Chrome följer systemets arkiv. Firefox importerar filen under Inställningar, Sekretess och säkerhet, Certifikat, Auktoriteter, och litar på den för webbplatser.</p>
+    <p>Kontrollen är <code>curl https://localhost:8443/health/live</code> utan certifikatfel, och <code>docker login localhost:8443</code> utan <code>x509</code>.</p>
 
-  <h3>Windows, Docker Desktop</h3>
-  <p>Windows tillåter inte kolon i mappnamn, så <code>certs.d\localhost:8443</code> går inte att skapa. Docker Desktop läser i stället den aktuella användarens certifikatarkiv, samma arkiv som Edge och Chrome.</p>
-  <ol>
-    <li>Öppna PowerShell i compose-katalogen. Den ska inte köras som administratör.</li>
-    <li>Lägg in CA:n: <code>certutil -user -addstore Root .\secrets\ca.crt</code></li>
-    <li>Högerklicka Docker-ikonen och välj Quit. Starta Docker Desktop igen.</li>
-    <li>Stäng webbläsaren och öppna <code>https://localhost:8443</code> på nytt.</li>
-  </ol>
+    <h3>Windows, Docker Desktop</h3>
+    <p>Windows tillåter inte kolon i mappnamn, så <code>certs.d\localhost:8443</code> går inte att skapa. Docker Desktop läser den aktuella användarens certifikatarkiv.</p>
+    <ol>
+      <li>Öppna PowerShell i katalogen <code>compose</code>, som din användare.</li>
+      <li><code>certutil -user -addstore Root .\secrets\ca.crt</code></li>
+      <li>Högerklicka Docker-ikonen, välj Quit, och starta Docker Desktop igen.</li>
+      <li>Stäng webbläsaren och öppna adressen på nytt.</li>
+    </ol>
 
-  <h3>macOS, Docker Desktop</h3>
-  <p>Docker Desktop läser systemets nyckelring. Safari och Chrome gör detsamma.</p>
-  <ol>
-    <li>I compose-katalogen: <code>sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain secrets/ca.crt</code></li>
-    <li>Avsluta Docker Desktop och starta det igen.</li>
-    <li>Stäng webbläsaren och öppna <code>https://localhost:8443</code> på nytt.</li>
-  </ol>
+    <h3>macOS, Docker Desktop</h3>
+    <ol>
+      <li><code>sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain secrets/ca.crt</code></li>
+      <li>Avsluta Docker Desktop och starta det igen.</li>
+      <li>Stäng webbläsaren och öppna adressen på nytt.</li>
+    </ol>
 
-  <h3>Linux</h3>
-  <p>Docker Engine läser en egen katalog. Webbläsaren läser systemets CA-paket. Båda behövs.</p>
-  <pre><code>sudo mkdir -p /etc/docker/certs.d/localhost:8443
+    <h3>Linux</h3>
+    <pre><code>sudo mkdir -p /etc/docker/certs.d/localhost:8443
 sudo cp secrets/ca.crt /etc/docker/certs.d/localhost:8443/ca.crt
 sudo systemctl restart docker
 sudo cp secrets/ca.crt /usr/local/share/ca-certificates/arcrepo-localhost.crt
 sudo update-ca-certificates</code></pre>
-  <p>Rootless Docker använder inte <code>/etc/docker</code>. Lägg filen i <code>~/.config/docker/certs.d/localhost:8443/ca.crt</code> och starta om användarens Docker.</p>
+    <p>Rootless Docker använder <code>~/.config/docker/certs.d/localhost:8443/ca.crt</code> i stället för <code>/etc/docker</code>.</p>
 
-  <h2>Med riktigt certifikat</h2>
-  <p>Ett publikt eller internt certifikat gäller ett DNS-namn, inte <code>localhost</code>.</p>
-  <ol>
-    <li>Kör <code>./make-secrets.sh ./secrets ditt.dns.namn</code>. Skriptet skapar lösenord och ett eget servercertifikat, och vägrar köra om ifall hemligheterna redan finns.</li>
-    <li>Byt ut <code>secrets/tls.crt</code> och <code>secrets/tls.key</code>. <code>tls.crt</code> innehåller servercertifikatet och sedan de mellanliggande certifikaten. Nyckeln är olåst. Namnet i certifikatet ska vara det namn klienterna anropar.</li>
-    <li>Sätt <code>ARCREPO_HOSTNAME</code> i <code>.env</code> till samma namn och kör <code>docker compose up -d</code>.</li>
-    <li>Litar datorn redan på utfärdaren behövs ingen extra fil. Annars installeras organisationens rot på samma sätt som <code>ca.crt</code>, inte filen som skriptet skapade.</li>
-  </ol>
-  <p><code>dataprotection.pfx</code> skyddar nyckelringen. Det är inte TLS-certifikatet och ska inte lämnas ut.</p>
+    <h2>Med riktigt certifikat</h2>
+    <p>Ett publikt eller internt certifikat gäller ett DNS-namn, inte <code>localhost</code>.</p>
+    <ol>
+      <li>Kör <code>./make-secrets.sh ./secrets ditt.dns.namn</code>. Skriptet vägrar köra om ifall hemligheterna redan finns.</li>
+      <li>Byt ut <code>secrets/tls.crt</code> och <code>secrets/tls.key</code>. Filen med certifikatet innehåller servercertifikatet och sedan de mellanliggande. Nyckeln är olåst. Namnet ska vara det klienterna anropar.</li>
+      <li>Sätt <code>ARCREPO_HOSTNAME</code> i <code>.env</code> till samma namn och kör <code>docker compose up -d</code>.</li>
+      <li>Litar datorn redan på utfärdaren behövs ingen extra fil. Annars installeras organisationens rot på samma sätt som <code>ca.crt</code>.</li>
+    </ol>
+    <p class="note"><code>dataprotection.pfx</code> skyddar nyckelringen. Det är inte TLS-certifikatet och ska inte lämnas ut.</p>
+  </div>
+</main>
 </body>
 </html>
