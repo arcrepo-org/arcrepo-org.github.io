@@ -147,19 +147,19 @@ docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
     <p>Kör inte <code>arcrepo-admin</code> i PowerShell. Programmet finns inte på datorn. Sista raden ovan startar det i en container och skriver tokenen.</p>
     <p>Det finns inget färdigt lösenord. Raden som kommandot skriver är en engångstoken, giltig i 30 minuter. Den är inte lösenordet.</p>
     <ol>
-      <li>Öppna <a href="https://localhost:8443/bootstrap">https://localhost:8443/bootstrap</a>.</li>
+      <li>Öppna <a href="https://localhost:8444/bootstrap">https://localhost:8444/bootstrap</a>.</li>
       <li>Klistra in tokenen.</li>
       <li>Välj användarnamn och ett lösenord på minst 12 tecken. Det lösenordet är det du loggar in med.</li>
-      <li>Gå till <a href="https://localhost:8443/login">https://localhost:8443/login</a> och slå på tvåstegsinloggning. Den krävs för att skapa organisationer.</li>
+      <li>Gå till <a href="https://localhost:8444/login">https://localhost:8444/login</a> och slå på tvåstegsinloggning. Den krävs för att skapa organisationer.</li>
     </ol>
     <p>Images hämtas från <code>ghcr.io/arcrepo-org</code>.</p>
 
     <h2>Utan publikt certifikat</h2>
     <p><code>make-secrets.sh</code> skapar en egen CA i <code>secrets/ca.crt</code>. Webbläsaren och Docker har varsitt förtroende. Starta om Docker helt efteråt, inte bara containrarna. Edge och Chrome följer systemets arkiv. Firefox importerar filen under Inställningar, Sekretess och säkerhet, Certifikat, Auktoriteter, och litar på den för webbplatser.</p>
-    <p>Kontrollen är <code>curl https://localhost:8443/health/live</code> utan certifikatfel, och <code>docker login localhost:8443</code> utan <code>x509</code>.</p>
+    <p>Kontrollen är <code>curl https://localhost:8444/health/live</code> utan certifikatfel, och <code>docker login localhost:8444</code> utan <code>x509</code>.</p>
 
     <h3>Windows, Docker Desktop</h3>
-    <p>Windows tillåter inte kolon i mappnamn, så <code>certs.d\localhost:8443</code> går inte att skapa. Docker Desktop läser den aktuella användarens certifikatarkiv.</p>
+    <p>Windows tillåter inte kolon i mappnamn, så <code>certs.d\localhost:8444</code> går inte att skapa. Docker Desktop läser den aktuella användarens certifikatarkiv.</p>
     <ol>
       <li>Öppna PowerShell i katalogen <code>compose</code>, som din användare.</li>
       <li><code>certutil -user -addstore Root .\secrets\ca.crt</code></li>
@@ -175,12 +175,12 @@ docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
     </ol>
 
     <h3>Linux</h3>
-    <pre><code>sudo mkdir -p /etc/docker/certs.d/localhost:8443
-sudo cp secrets/ca.crt /etc/docker/certs.d/localhost:8443/ca.crt
+    <pre><code>sudo mkdir -p /etc/docker/certs.d/localhost:8444
+sudo cp secrets/ca.crt /etc/docker/certs.d/localhost:8444/ca.crt
 sudo systemctl restart docker
 sudo cp secrets/ca.crt /usr/local/share/ca-certificates/arcrepo-localhost.crt
 sudo update-ca-certificates</code></pre>
-    <p>Rootless Docker använder <code>~/.config/docker/certs.d/localhost:8443/ca.crt</code> i stället för <code>/etc/docker</code>.</p>
+    <p>Rootless Docker använder <code>~/.config/docker/certs.d/localhost:8444/ca.crt</code> i stället för <code>/etc/docker</code>.</p>
 
     <h2>Med riktigt certifikat</h2>
     <p>Ett publikt eller internt certifikat gäller ett DNS-namn, inte <code>localhost</code>.</p>

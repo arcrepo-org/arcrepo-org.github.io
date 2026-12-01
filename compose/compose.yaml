@@ -178,7 +178,7 @@ services:
       - source: tls_key
         target: tls.key
     ports:
-      - "${ARCREPO_HTTPS_BIND:-0.0.0.0}:${ARCREPO_HTTPS_PORT:-8443}:8443"
+      - "${ARCREPO_HTTPS_BIND:-0.0.0.0}:${ARCREPO_HTTPS_PORT:-8444}:8443"
     depends_on:
       api:
         condition: service_started
@@ -220,6 +220,16 @@ services:
     environment:
       <<: *arcrepo-env
       ArcRepo__Worker__Roles: catalog
+    # OSV sparar all.zip på /tmp, upp till 2 GiB per ekosystem. Den gemensamma tmpfs på 512 MiB tar slut.
+    # Volymen ligger på disk. En större tmpfs skulle räknas mot minnesgränsen.
+    tmpfs: !override []
+    volumes:
+      - catalog-scratch:/tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "${ARCREPO_WORKER_CPUS:-2}"
+          memory: 6g
     networks: [backend, egress]
 
   # Verktyg: docker compose run --rm admin <kommando>
@@ -247,7 +257,11 @@ services:
     restart: "no"
 
 networks:
-  edge: {}
+  # Egna /24. Utan dem tar Docker ett /16 som kan täcka lastbalanserarens fasta adress.
+  edge:
+    ipam:
+      config:
+        - subnet: ${ARCREPO_EDGE_SUBNET:-172.31.243.0/24}
   frontend:
     internal: true
     ipam:
@@ -255,12 +269,20 @@ networks:
         - subnet: ${ARCREPO_FRONTEND_SUBNET:-172.31.240.0/24}
   backend:
     internal: true
+    ipam:
+      config:
+        - subnet: ${ARCREPO_BACKEND_SUBNET:-172.31.241.0/24}
   egress:
     internal: ${ARCREPO_EGRESS_INTERNAL:-false}
+    ipam:
+      config:
+        - subnet: ${ARCREPO_EGRESS_SUBNET:-172.31.242.0/24}
 
 volumes:
   pgdata:
   s3data:
+  # Tom volym fylls från imagen första gången, så /tmp behåller 1777 och UID 1654 kan skriva.
+  catalog-scratch:
 
 secrets:
   postgres_password:
