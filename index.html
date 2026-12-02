@@ -152,7 +152,7 @@ docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
       <li>Välj användarnamn och ett lösenord på minst 12 tecken. Det lösenordet är det du loggar in med.</li>
       <li>Gå till <a href="https://localhost:8444/login">https://localhost:8444/login</a> och slå på tvåstegsinloggning. Den krävs för att skapa organisationer.</li>
     </ol>
-    <p>Images hämtas från <code>ghcr.io/arcrepo-org</code>.</p>
+    <p>Images hämtas från <code>ghcr.io/arcrepo-org</code>. Images är 0.2.0. Compose hämtar <code>:latest</code>.</p>
 
     <h2>Utan publikt certifikat</h2>
     <p><code>make-secrets.sh</code> skapar en egen CA i <code>secrets/ca.crt</code>. Webbläsaren och Docker har varsitt förtroende. Starta om Docker helt efteråt, inte bara containrarna. Edge och Chrome följer systemets arkiv. Firefox importerar filen under Inställningar, Sekretess och säkerhet, Certifikat, Auktoriteter, och litar på den för webbplatser.</p>

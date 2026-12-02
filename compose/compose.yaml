@@ -37,6 +37,8 @@ x-arcrepo-env: &arcrepo-env
   ArcRepo__DataProtection__CertificatePath: /run/arcrepo/dataprotection.pfx
   AllowedHosts: ${ARCREPO_HOSTNAME:?Ange ARCREPO_HOSTNAME (ett eller flera namn, semikolonseparerade)}
   ArcRepo__Egress__Mode: ${ARCREPO_EGRESS_MODE:-Enabled}
+  ArcRepo__Catalog__Feed__Mode: ${ARCREPO_CATALOG_FEED_MODE:-feed}
+  ArcRepo__Catalog__Feed__IndexUrl: ${ARCREPO_CATALOG_FEED_INDEX:-https://arcrepocve.blob.core.windows.net/catalog/latest.json}
 
 x-arcrepo-secrets: &arcrepo-secrets
   - source: app_connection
@@ -220,8 +222,8 @@ services:
     environment:
       <<: *arcrepo-env
       ArcRepo__Worker__Roles: catalog
-    # OSV sparar all.zip på /tmp, upp till 2 GiB per ekosystem. Den gemensamma tmpfs på 512 MiB tar slut.
-    # Volymen ligger på disk. En större tmpfs skulle räknas mot minnesgränsen.
+      ArcRepo__Catalog__Feed__Sas: ${ARCREPO_CATALOG_FEED_SAS:-}
+    # Hämtningen av katalogflödet skrivs till /tmp och kan återupptas. Volymen ligger på disk.
     tmpfs: !override []
     volumes:
       - catalog-scratch:/tmp
@@ -243,6 +245,8 @@ services:
       ArcRepo__Storage__S3__Bucket: ${ARCREPO_S3_BUCKET:-arcrepo}
       ArcRepo__Storage__S3__AccessKey: ${ARCREPO_S3_ACCESS_KEY:-arcrepo}
       ArcRepo__DataProtection__CertificatePath: /run/arcrepo/dataprotection.pfx
+      ArcRepo__Catalog__Feed__Mode: ${ARCREPO_CATALOG_FEED_MODE:-feed}
+      ArcRepo__Catalog__Feed__IndexUrl: ${ARCREPO_CATALOG_FEED_INDEX:-https://arcrepocve.blob.core.windows.net/catalog/latest.json}
     secrets:
       - source: app_connection
         target: ARCREPO_APP_CONNECTION
