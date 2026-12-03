@@ -102,7 +102,8 @@ services:
     networks: [backend]
     security_opt: [no-new-privileges:true]
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9333/cluster/status"]
+      # Masterns /cluster/status blir grön innan filern tar emot anrop. Bucketen skapas mot filern.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8888/"]
       interval: 2s
       timeout: 5s
       retries: 60
@@ -112,12 +113,23 @@ services:
   s3-init:
     image: ${ARCREPO_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15}
     entrypoint: ["/bin/sh", "-c"]
-    # Bucketlistan visar storleken efter namnet (tabbseparerat) när bucketen har innehåll, så bara första fältet jämförs
-    # (M6.5: en omstart med data gav "bucket already exists").
+    # Filern registreras efter att mastern svarar, och en omstart lämnar den förra containerns adress i klustret.
+    # Skalet pekar därför på den här tjänstens filer och försöker igen tills bucketen syns. Listan jämför bara
+    # första fältet (M6.5: en omstart med data gav "bucket already exists"). weed shell kan avslutas med kod 0
+    # trots att anropet misslyckades, så bara en träff i listan räknas.
     command:
-      - >-
-        echo 's3.bucket.list' | weed shell -master=s3:9333 | awk '{print $$1}' | grep -qx "$${BUCKET}" ||
-        echo "s3.bucket.create -name $${BUCKET}" | weed shell -master=s3:9333
+      - |
+        i=0
+        while [ "$$i" -lt 15 ]; do
+          if echo 's3.bucket.list' | weed shell -master=s3:9333 -filer=s3:8888 -connectTimeout=5s | awk '{print $$1}' | grep -qx "$${BUCKET}"; then
+            exit 0
+          fi
+          echo "s3.bucket.create -name $${BUCKET}" | weed shell -master=s3:9333 -filer=s3:8888 -connectTimeout=5s || true
+          i=$$((i + 1))
+          sleep 2
+        done
+        echo "bucket $${BUCKET} kunde inte skapas" >&2
+        exit 1
     environment:
       BUCKET: ${ARCREPO_S3_BUCKET:-arcrepo}
     depends_on:
