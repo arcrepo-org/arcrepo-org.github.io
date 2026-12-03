@@ -154,6 +154,14 @@ docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
     </ol>
     <p>Images hämtas från <code>ghcr.io/arcrepo-org</code>. Images är 0.2.0. Compose hämtar <code>:latest</code>.</p>
 
+    <h2>Uppdatera</h2>
+    <p><code>.env</code> pekar på <code>:latest</code> för api, worker, migrator och admin. En publicerad release flyttar den taggen.</p>
+    <pre><code>git pull
+docker compose pull
+docker compose up -d</code></pre>
+    <p><code>git pull</code> hämtar en ändrad Compose-fil. <code>docker compose pull</code> behövs, för en redan hämtad <code>:latest</code> byts inte när man bara kör <code>up</code>. Migratorn körs först. Api och workers byts när den har avslutats utan fel.</p>
+    <p>Alla fyra images ska vara samma <code>:latest</code>. En fast version sätts i <code>.env</code>, till exempel <code>0.2.0</code> i stället för <code>latest</code>. Tillbaka går man med den gamla taggen och <code>docker compose up -d</code>, så länge releasen inte har en contract-migration. Ta en backup före bytet. I air gap laddas images som tar-filer.</p>
+
     <h2>Utan publikt certifikat</h2>
     <p><code>make-secrets.sh</code> skapar en egen CA i <code>secrets/ca.crt</code>. Webbläsaren och Docker har varsitt förtroende. Starta om Docker helt efteråt, inte bara containrarna. Edge och Chrome följer systemets arkiv. Firefox importerar filen under Inställningar, Sekretess och säkerhet, Certifikat, Auktoriteter, och litar på den för webbplatser.</p>
     <p>Kontrollen är <code>curl https://localhost:8444/health/live</code> utan certifikatfel, och <code>docker login localhost:8444</code> utan <code>x509</code>.</p>
