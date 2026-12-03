@@ -176,6 +176,7 @@ docker compose up -d</code></pre>
     </ol>
 
     <h3>macOS, Docker Desktop</h3>
+    <p>En befintlig klon behöver <code>chmod +x postgres/10-arcrepo-passwords.sh</code>, och en misslyckad första start kräver att volymen <code>arcrepo_pgdata</code> tas bort.</p>
     <ol>
       <li><code>sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain secrets/ca.crt</code></li>
       <li>Avsluta Docker Desktop och starta det igen.</li>
