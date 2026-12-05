@@ -191,13 +191,41 @@ sudo cp secrets/ca.crt /usr/local/share/ca-certificates/arcrepo-localhost.crt
 sudo update-ca-certificates</code></pre>
     <p>Rootless Docker använder <code>~/.config/docker/certs.d/localhost:8444/ca.crt</code> i stället för <code>/etc/docker</code>.</p>
 
+    <h2>Paketklienter</h2>
+    <p>Webbläsaren räcker inte. Docker, NuGet, Python, npm och Maven läser varsitt arkiv. Filen är <code>secrets/ca.crt</code> när <code>make-secrets.sh</code> har skapat certifikatet. Med ett internt certifikat är filen organisationens rot. Byt <code>localhost:8444</code> om värd eller port är en annan.</p>
+
+    <h3>Docker</h3>
+    <p>Kontrollen är <code>docker login localhost:8444</code> utan <code>x509</code>. Windows och macOS använder systemets arkiv och en omstart av Docker Desktop, som ovan. Linux lägger <code>ca.crt</code> i <code>/etc/docker/certs.d/localhost:8444/ca.crt</code> och kör <code>sudo systemctl restart docker</code>. Rootless Docker använder <code>~/.config/docker/certs.d/localhost:8444/ca.crt</code>. Podman använder <code>/etc/containers/certs.d/localhost:8444/ca.crt</code>, eller <code>~/.config/containers/certs.d/localhost:8444/ca.crt</code> utan root.</p>
+
+    <h3>NuGet</h3>
+    <p><code>dotnet</code> och <code>nuget.exe</code> använder systemets arkiv efter stegen för Windows, macOS och Linux. Öppna en ny terminal efteråt. När <code>SSL_CERT_FILE</code> sätts ska filen innehålla de publika rötterna och <code>ca.crt</code>, eftersom variabeln ersätter det vanliga paketet.</p>
+
+    <h3>Python</h3>
+    <p>uv läser systemets arkiv när CA:n redan ligger där:</p>
+    <pre><code>uv pip install --system-certs --index-url https://localhost:8444/pypi/ORG/REPO/simple/ paket</code></pre>
+    <p>Samma val är <code>UV_SYSTEM_CERTS=true</code>. Då gäller den egna CA:n och de publika rötterna. <code>SSL_CERT_FILE</code> och <code>uv pip install --cert</code> ersätter uv:s vanliga rötter, så filen ska innehålla båda om anropet också går till pypi.org.</p>
+    <p>pip tar filen för anropet. <code>--cert</code> och <code>PIP_CERT</code> ersätter pip:s vanliga paket:</p>
+    <pre><code>pip install --cert ./secrets/ca.crt --index-url https://localhost:8444/pypi/ORG/REPO/simple/ paket</code></pre>
+
+    <h3>npm</h3>
+    <p>Node lägger filen ovanpå de vanliga rötterna. Sätt variabeln i samma terminal som kör npm, pnpm eller Yarn.</p>
+    <pre><code>export NODE_EXTRA_CA_CERTS="$PWD/secrets/ca.crt"</code></pre>
+    <p>I PowerShell: <code>$env:NODE_EXTRA_CA_CERTS = "$PWD\secrets\ca.crt"</code>. <code>cafile</code> ersätter de vanliga rötterna. Låt <code>strict-ssl</code> vara på.</p>
+
+    <h3>Maven</h3>
+    <p>Maven och Gradle använder JVM:ens truststore. Importen lägger till CA:n bland de publika rötterna. Lösenordet är truststorens, ofta <code>changeit</code>.</p>
+    <pre><code>keytool -importcert -noprompt -alias arcrepo -file secrets/ca.crt -keystore "$JAVA_HOME/lib/security/cacerts" -storepass changeit</code></pre>
+    <p>I PowerShell är sökvägen <code>$env:JAVA_HOME\lib\security\cacerts</code>. Går filen inte att skriva, kopiera <code>cacerts</code> till <code>arcrepo-trust.jks</code>, importera dit, och sätt för Maven:</p>
+    <pre><code>export MAVEN_OPTS="-Djavax.net.ssl.trustStore=$PWD/arcrepo-trust.jks -Djavax.net.ssl.trustStorePassword=changeit"</code></pre>
+    <p>Gradle läser inte <code>MAVEN_OPTS</code>. Importen i JVM:ens <code>cacerts</code> gäller både Maven och Gradle.</p>
+
     <h2>Med riktigt certifikat</h2>
     <p>Ett publikt eller internt certifikat gäller ett DNS-namn, inte <code>localhost</code>.</p>
     <ol>
       <li>Kör <code>bash make-secrets.sh ./secrets ditt.dns.namn</code>. Skriptet vägrar köra om ifall hemligheterna redan finns.</li>
       <li>Byt ut <code>secrets/tls.crt</code> och <code>secrets/tls.key</code>. Filen med certifikatet innehåller servercertifikatet och sedan de mellanliggande. Nyckeln är olåst. Namnet ska vara det klienterna anropar.</li>
       <li>Sätt <code>ARCREPO_HOSTNAME</code> i <code>.env</code> till samma namn och kör <code>docker compose up -d</code>.</li>
-      <li>Litar datorn redan på utfärdaren behövs ingen extra fil. Annars installeras organisationens rot på samma sätt som <code>ca.crt</code>.</li>
+      <li>Litar datorn redan på utfärdaren behövs ingen extra fil. Annars installeras organisationens rot på samma sätt som <code>ca.crt</code>, och paketklienterna följer avsnittet ovan med den filen.</li>
     </ol>
     <p class="note"><code>dataprotection.pfx</code> skyddar nyckelringen. Det är inte TLS-certifikatet och ska inte lämnas ut.</p>
   </div>
