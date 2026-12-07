@@ -69,7 +69,7 @@ x-worker: &worker
 
 services:
   postgres:
-    image: ${ARCREPO_POSTGRES_IMAGE:-postgres:19.0@sha256:bb6e70add742cd868fb62cb3b2f67d1dd2bdd2b65a521e778420748753687c60}
+    image: ${ARCREPO_POSTGRES_IMAGE:-postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e}
     # Katalogimporten fyller standardens 1 GB WAL på under 30 s. Varje sådan checkpoint gör att nästa
     # ändring av en sida loggas som hel sida (full_page_writes), så skrivningen växer. 4 GB är taket
     # innan nästa checkpoint, inte förallokerat minne. wal_compression=on använder den metod imagen har.
@@ -95,7 +95,7 @@ services:
     restart: unless-stopped
 
   s3:
-    image: ${ARCREPO_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15}
+    image: ${ARCREPO_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d}
     command: ["server", "-dir=/data", "-volume.max=200", "-master.volumeSizeLimitMB=1024", "-s3", "-s3.port=8333",
               "-s3.config=/run/secrets/s3_config.json"]
     secrets:
@@ -115,7 +115,7 @@ services:
 
   # Skapar bucketen en gång (idempotent). Vid extern S3 skapas bucketen av operatören och tjänsten tas bort.
   s3-init:
-    image: ${ARCREPO_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15}
+    image: ${ARCREPO_SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d}
     entrypoint: ["/bin/sh", "-c"]
     # Filern registreras efter att mastern svarar, och en omstart lämnar den förra containerns adress i klustret.
     # Skalet pekar därför på den här tjänstens filer och försöker igen tills bucketen syns. Listan jämför bara
