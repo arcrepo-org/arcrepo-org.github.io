@@ -172,14 +172,14 @@ docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
       <li>Choose a username and a password of at least 12 characters. That password is what you sign in with.</li>
       <li>Go to <a href="https://localhost:8444/login">https://localhost:8444/login</a> and turn on two-step sign-in. It is required to create organizations.</li>
     </ol>
-    <p data-images-version="0.2.0">Images are pulled from <code>ghcr.io/arcrepo-org</code>. Images are 0.2.0. Compose pulls <code>:latest</code>.</p>
+    <p data-images-version="0.3.0">Images are pulled from <code>ghcr.io/arcrepo-org</code>. Images are 0.3.0. Compose pulls <code>:latest</code>.</p>
     <h2>Update</h2>
     <p><code>.env</code> points at <code>:latest</code> for api, worker, migrator, and admin. A published release moves that tag.</p>
     <pre><code>git pull
 docker compose pull
 docker compose up -d</code></pre>
     <p><code>git pull</code> fetches a changed Compose file. <code>docker compose pull</code> is required, because an already pulled <code>:latest</code> is not replaced by <code>up</code> alone. The migrator runs first. Api and the workers are replaced after it exits without error.</p>
-    <p>All four images should be the same <code>:latest</code>. A fixed version is set in <code>.env</code>, for example <code>0.2.0</code> instead of <code>latest</code>. To go back, use the old tag and <code>docker compose up -d</code>, as long as the release has no contract migration. Take a backup before the change. In an air gap, images are loaded as tar files.</p>
+    <p>All four images should be the same <code>:latest</code>. A fixed version is set in <code>.env</code>, for example <code>0.3.0</code> instead of <code>latest</code>. To go back, use the old tag and <code>docker compose up -d</code>, as long as the release has no contract migration. Take a backup before the change. In an air gap, images are loaded as tar files.</p>
     <h2>Without a public certificate</h2>
     <p><code>make-secrets.sh</code> creates a private CA in <code>secrets/ca.crt</code>. The browser and Docker trust it separately. Restart Docker completely afterwards, not only the containers. Edge and Chrome follow the system store. Firefox imports the file under Settings, Privacy and Security, Certificates, Authorities, and trusts it for websites.</p>
     <p>The check is <code>curl https://localhost:8444/health/live</code> with no certificate error, and <code>docker login localhost:8444</code> with no <code>x509</code>.</p>
@@ -305,7 +305,7 @@ docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
       <li>Välj användarnamn och ett lösenord på minst 12 tecken. Det lösenordet är det du loggar in med.</li>
       <li>Gå till <a href="https://localhost:8444/login">https://localhost:8444/login</a> och slå på tvåstegsinloggning. Den krävs för att skapa organisationer.</li>
     </ol>
-    <p data-images-version="0.2.0">Images hämtas från <code>ghcr.io/arcrepo-org</code>. Images är 0.2.0. Compose hämtar <code>:latest</code>.</p>
+    <p data-images-version="0.3.0">Images hämtas från <code>ghcr.io/arcrepo-org</code>. Images är 0.3.0. Compose hämtar <code>:latest</code>.</p>
 
     <h2>Uppdatera</h2>
     <p><code>.env</code> pekar på <code>:latest</code> för api, worker, migrator och admin. En publicerad release flyttar den taggen.</p>
@@ -313,7 +313,7 @@ docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
 docker compose pull
 docker compose up -d</code></pre>
     <p><code>git pull</code> hämtar en ändrad Compose-fil. <code>docker compose pull</code> behövs, för en redan hämtad <code>:latest</code> byts inte när man bara kör <code>up</code>. Migratorn körs först. Api och workers byts när den har avslutats utan fel.</p>
-    <p>Alla fyra images ska vara samma <code>:latest</code>. En fast version sätts i <code>.env</code>, till exempel <code>0.2.0</code> i stället för <code>latest</code>. Tillbaka går man med den gamla taggen och <code>docker compose up -d</code>, så länge releasen inte har en contract-migration. Ta en backup före bytet. I air gap laddas images som tar-filer.</p>
+    <p>Alla fyra images ska vara samma <code>:latest</code>. En fast version sätts i <code>.env</code>, till exempel <code>0.3.0</code> i stället för <code>latest</code>. Tillbaka går man med den gamla taggen och <code>docker compose up -d</code>, så länge releasen inte har en contract-migration. Ta en backup före bytet. I air gap laddas images som tar-filer.</p>
 
     <h2>Utan publikt certifikat</h2>
     <p><code>make-secrets.sh</code> skapar en egen CA i <code>secrets/ca.crt</code>. Webbläsaren och Docker har varsitt förtroende. Starta om Docker helt efteråt, inte bara containrarna. Edge och Chrome följer systemets arkiv. Firefox importerar filen under Inställningar, Sekretess och säkerhet, Certifikat, Auktoriteter, och litar på den för webbplatser.</p>
