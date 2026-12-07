@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -78,14 +78,167 @@
     ol { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
     li { margin: 0.25rem 0; }
     .note { color: var(--muted); font-size: 0.95rem; }
+    .langbar { display: flex; gap: 0.4rem; margin: 0 0 1.4rem; }
+    .langbar button {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 0.25rem 0.7rem;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .langbar button[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
+    html:not([lang="sv"]) [data-lang-block="sv"] { display: none; }
+    html[lang="sv"] [data-lang-block="en"] { display: none; }
     @media (max-width: 700px) {
       .grid { grid-template-columns: 1fr; }
       td:first-child { white-space: normal; }
     }
   </style>
+  <script>
+    try { if (localStorage.getItem('arcrepo-try-lang') === 'sv') document.documentElement.lang = 'sv'; } catch (e) {}
+  </script>
 </head>
 <body>
 <main>
+  <div class="langbar" role="group" aria-label="Language">
+    <button type="button" data-set-lang="en">English</button>
+    <button type="button" data-set-lang="sv">Svenska</button>
+  </div>
+  <div data-lang-block="en">
+  <header class="hero">
+    <p class="mark">Self-hosted</p>
+    <h1>The registry that decides what may be fetched.</h1>
+    <p class="lead">ArcRepo stores your artifacts. Arc Scan assesses them and lets through only what the policy allows. The scan sits in the registry.</p>
+  </header>
+  <section class="grid">
+    <article class="card">
+      <h3>ArcRepo</h3>
+      <p>An artifact repository on your own machine. Docker images and Helm charts, NuGet, npm, Maven, Python, and ordinary files. A repository is local, a cache of a source, or one address in front of several.</p>
+    </article>
+    <article class="card">
+      <h3>Arc Scan</h3>
+      <p>The decision for the stored bytes. The policy sits on the repository. Vulnerabilities, unassessed content, and a missing signature can stop a fetch. An exception has a reason and an end date. An incident can block a digest across the organization.</p>
+    </article>
+  </section>
+  <h2>Compared with Artifactory and Nexus</h2>
+  <p>JFrog Artifactory and Sonatype Nexus Repository solve the same basic job: store, proxy, and group packages. Their scanning is separate products, JFrog Xray and Sonatype Firewall and Lifecycle, with a separate license and a separate connection to the registry.</p>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr><th></th><th>ArcRepo</th><th>Artifactory and Nexus</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Storage</td>
+          <td>Local, remote, and virtual in the same product.</td>
+          <td>Hosted, proxy, and group or virtual. That is their core, and it is mature.</td>
+        </tr>
+        <tr>
+          <td>Scanning</td>
+          <td>Arc Scan is included. Analysis runs once the content is stored.</td>
+          <td>Xray, Firewall, and Lifecycle are bought and attached beside the registry.</td>
+        </tr>
+        <tr>
+          <td>Fetching</td>
+          <td>The client receives the bytes only when the decision allows it. A blocked package does not leave the registry.</td>
+          <td>A block applies when the scanning product is connected and its policy is enabled for the repository.</td>
+        </tr>
+        <tr>
+          <td>License</td>
+          <td>ArcRepo Core is Apache 2.0. The trial is early and is not a production install.</td>
+          <td>Artifactory is commercial. Nexus has an open edition. Pro, Xray, and Firewall are commercial.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Artifactory and Nexus have more formats, a longer operating history, and support agreements. ArcRepo is built so the registry and the decision are the same thing.</p>
+  <h2>Try it on your computer</h2>
+  <div class="panel">
+    <p>You need Docker, Git, bash, and openssl. <code>bash make-secrets.sh</code> works in Git Bash and in PowerShell when Git is on PATH. <code>./make-secrets.sh</code> in PowerShell creates no files. Docker then creates directories with those names, and Postgres starts without a password.</p>
+    <pre><code>git clone https://github.com/arcrepo-org/arcrepo-org.github.io.git
+cd arcrepo-org.github.io/compose
+bash make-secrets.sh ./secrets localhost
+docker compose up -d
+docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
+    <p>Do not run <code>arcrepo-admin</code> in PowerShell. The program is not on the computer. The last line above starts it in a container and prints the token.</p>
+    <p>There is no preset password. The line the command prints is a one-time token, valid for 30 minutes. It is not the password.</p>
+    <ol>
+      <li>Open <a href="https://localhost:8444/bootstrap">https://localhost:8444/bootstrap</a>.</li>
+      <li>Paste the token.</li>
+      <li>Choose a username and a password of at least 12 characters. That password is what you sign in with.</li>
+      <li>Go to <a href="https://localhost:8444/login">https://localhost:8444/login</a> and turn on two-step sign-in. It is required to create organizations.</li>
+    </ol>
+    <p data-images-version="0.2.0">Images are pulled from <code>ghcr.io/arcrepo-org</code>. Images are 0.2.0. Compose pulls <code>:latest</code>.</p>
+    <h2>Update</h2>
+    <p><code>.env</code> points at <code>:latest</code> for api, worker, migrator, and admin. A published release moves that tag.</p>
+    <pre><code>git pull
+docker compose pull
+docker compose up -d</code></pre>
+    <p><code>git pull</code> fetches a changed Compose file. <code>docker compose pull</code> is required, because an already pulled <code>:latest</code> is not replaced by <code>up</code> alone. The migrator runs first. Api and the workers are replaced after it exits without error.</p>
+    <p>All four images should be the same <code>:latest</code>. A fixed version is set in <code>.env</code>, for example <code>0.2.0</code> instead of <code>latest</code>. To go back, use the old tag and <code>docker compose up -d</code>, as long as the release has no contract migration. Take a backup before the change. In an air gap, images are loaded as tar files.</p>
+    <h2>Without a public certificate</h2>
+    <p><code>make-secrets.sh</code> creates a private CA in <code>secrets/ca.crt</code>. The browser and Docker trust it separately. Restart Docker completely afterwards, not only the containers. Edge and Chrome follow the system store. Firefox imports the file under Settings, Privacy and Security, Certificates, Authorities, and trusts it for websites.</p>
+    <p>The check is <code>curl https://localhost:8444/health/live</code> with no certificate error, and <code>docker login localhost:8444</code> with no <code>x509</code>.</p>
+    <h3>Windows, Docker Desktop</h3>
+    <p>Windows does not allow a colon in a folder name, so <code>certs.d\localhost:8444</code> cannot be created. Docker Desktop reads the current user's certificate store.</p>
+    <ol>
+      <li>Open PowerShell in the <code>compose</code> directory, as your user.</li>
+      <li><code>certutil -user -addstore Root .\secrets\ca.crt</code></li>
+      <li>Right-click the Docker icon, choose Quit, and start Docker Desktop again.</li>
+      <li>Close the browser and open the address again.</li>
+    </ol>
+    <h3>macOS, Docker Desktop</h3>
+    <p>An existing clone needs <code>chmod +x postgres/10-arcrepo-passwords.sh</code>, and a failed first start requires the volume <code>arcrepo_pgdata</code> to be removed.</p>
+    <ol>
+      <li><code>sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain secrets/ca.crt</code></li>
+      <li>Quit Docker Desktop and start it again.</li>
+      <li>Close the browser and open the address again.</li>
+    </ol>
+    <h3>Linux</h3>
+    <pre><code>sudo mkdir -p /etc/docker/certs.d/localhost:8444
+sudo cp secrets/ca.crt /etc/docker/certs.d/localhost:8444/ca.crt
+sudo systemctl restart docker
+sudo cp secrets/ca.crt /usr/local/share/ca-certificates/arcrepo-localhost.crt
+sudo update-ca-certificates</code></pre>
+    <p>Rootless Docker uses <code>~/.config/docker/certs.d/localhost:8444/ca.crt</code> instead of <code>/etc/docker</code>.</p>
+    <h2>Package clients</h2>
+    <p>The browser is not enough. Docker, NuGet, Python, npm, and Maven each read their own store. The file is <code>secrets/ca.crt</code> after <code>make-secrets.sh</code> has created the certificate. With an internal certificate the file is the organization's root. Change <code>localhost:8444</code> if the host or port is different.</p>
+    <h3>Docker</h3>
+    <p>The check is <code>docker login localhost:8444</code> with no <code>x509</code>. Windows and macOS use the system store and a restart of Docker Desktop, as above. Linux places <code>ca.crt</code> in <code>/etc/docker/certs.d/localhost:8444/ca.crt</code> and runs <code>sudo systemctl restart docker</code>. Rootless Docker uses <code>~/.config/docker/certs.d/localhost:8444/ca.crt</code>. Podman uses <code>/etc/containers/certs.d/localhost:8444/ca.crt</code>, or <code>~/.config/containers/certs.d/localhost:8444/ca.crt</code> without root.</p>
+    <h3>NuGet</h3>
+    <p><code>dotnet</code> and <code>nuget.exe</code> use the system store after the Windows, macOS, and Linux steps. Open a new terminal afterwards. When <code>SSL_CERT_FILE</code> is set, the file must contain the public roots and <code>ca.crt</code>, because the variable replaces the usual bundle.</p>
+    <h3>Python</h3>
+    <p>uv reads the system store once the CA is already there:</p>
+    <pre><code>uv pip install --system-certs --index-url https://localhost:8444/pypi/ORG/REPO/simple/ paket</code></pre>
+    <p>The same choice is <code>UV_SYSTEM_CERTS=true</code>. Then the private CA and the public roots both apply. <code>SSL_CERT_FILE</code> and <code>uv pip install --cert</code> replace uv's usual roots, so the file should contain both if the call also goes to pypi.org.</p>
+    <p>pip takes the file for the call. <code>--cert</code> and <code>PIP_CERT</code> replace pip's usual bundle:</p>
+    <pre><code>pip install --cert ./secrets/ca.crt --index-url https://localhost:8444/pypi/ORG/REPO/simple/ paket</code></pre>
+    <h3>npm</h3>
+    <p>Node adds the file on top of the usual roots. Set the variable in the same terminal that runs npm, pnpm, or Yarn.</p>
+    <pre><code>export NODE_EXTRA_CA_CERTS="$PWD/secrets/ca.crt"</code></pre>
+    <p>In PowerShell: <code>$env:NODE_EXTRA_CA_CERTS = "$PWD\secrets\ca.crt"</code>. <code>cafile</code> replaces the usual roots. Leave <code>strict-ssl</code> on.</p>
+    <h3>Maven</h3>
+    <p>Maven and Gradle use the JVM truststore. The import adds the CA among the public roots. The password is the truststore's, often <code>changeit</code>.</p>
+    <pre><code>keytool -importcert -noprompt -alias arcrepo -file secrets/ca.crt -keystore "$JAVA_HOME/lib/security/cacerts" -storepass changeit</code></pre>
+    <p>In PowerShell the path is <code>$env:JAVA_HOME\lib\security\cacerts</code>. If the file cannot be written, copy <code>cacerts</code> to <code>arcrepo-trust.jks</code>, import there, and set this for Maven:</p>
+    <pre><code>export MAVEN_OPTS="-Djavax.net.ssl.trustStore=$PWD/arcrepo-trust.jks -Djavax.net.ssl.trustStorePassword=changeit"</code></pre>
+    <p>Gradle does not read <code>MAVEN_OPTS</code>. The import into the JVM <code>cacerts</code> applies to both Maven and Gradle.</p>
+    <h2>With a real certificate</h2>
+    <p>A public or internal certificate is for a DNS name, not <code>localhost</code>.</p>
+    <ol>
+      <li>Run <code>bash make-secrets.sh ./secrets your.dns.name</code>. The script refuses to run again if the secrets already exist.</li>
+      <li>Replace <code>secrets/tls.crt</code> and <code>secrets/tls.key</code>. The certificate file contains the server certificate and then the intermediates. The key is unlocked. The name must be the one clients call.</li>
+      <li>Set <code>ARCREPO_HOSTNAME</code> in <code>.env</code> to the same name and run <code>docker compose up -d</code>.</li>
+      <li>If the computer already trusts the issuer, no extra file is needed. Otherwise install the organization's root the same way as <code>ca.crt</code>, and the package clients follow the section above with that file.</li>
+    </ol>
+    <p class="note"><code>dataprotection.pfx</code> protects the key ring. It is not the TLS certificate and must not be given out.</p>
+  </div>
+  </div>
+  <div data-lang-block="sv">
   <header class="hero">
     <p class="mark">Självhostad</p>
     <h1>Registret som bestämmer vad som får hämtas.</h1>
@@ -152,7 +305,7 @@ docker compose --profile tools run --rm -T admin bootstrap-token</code></pre>
       <li>Välj användarnamn och ett lösenord på minst 12 tecken. Det lösenordet är det du loggar in med.</li>
       <li>Gå till <a href="https://localhost:8444/login">https://localhost:8444/login</a> och slå på tvåstegsinloggning. Den krävs för att skapa organisationer.</li>
     </ol>
-    <p>Images hämtas från <code>ghcr.io/arcrepo-org</code>. Images är 0.2.0. Compose hämtar <code>:latest</code>.</p>
+    <p data-images-version="0.2.0">Images hämtas från <code>ghcr.io/arcrepo-org</code>. Images är 0.2.0. Compose hämtar <code>:latest</code>.</p>
 
     <h2>Uppdatera</h2>
     <p><code>.env</code> pekar på <code>:latest</code> för api, worker, migrator och admin. En publicerad release flyttar den taggen.</p>
@@ -229,6 +382,27 @@ sudo update-ca-certificates</code></pre>
     </ol>
     <p class="note"><code>dataprotection.pfx</code> skyddar nyckelringen. Det är inte TLS-certifikatet och ska inte lämnas ut.</p>
   </div>
+  </div>
 </main>
+<script>
+  (function () {
+    var key = 'arcrepo-try-lang';
+    function apply(lang) {
+      var chosen = lang === 'sv' ? 'sv' : 'en';
+      document.documentElement.lang = chosen;
+      var buttons = document.querySelectorAll('[data-set-lang]');
+      for (var i = 0; i < buttons.length; i++) {
+        var on = buttons[i].getAttribute('data-set-lang') === chosen;
+        buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      try { localStorage.setItem(key, chosen); } catch (e) {}
+    }
+    apply(document.documentElement.lang === 'sv' ? 'sv' : 'en');
+    var buttons = document.querySelectorAll('[data-set-lang]');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () { apply(this.getAttribute('data-set-lang')); });
+    }
+  })();
+</script>
 </body>
 </html>
